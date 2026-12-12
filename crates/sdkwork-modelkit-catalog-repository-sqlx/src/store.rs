@@ -51,6 +51,7 @@ impl SqlCatalogStore {
 impl CatalogRepository for SqlCatalogStore {
     async fn list_items(
         &self,
+        context: &CatalogActorContext,
         domain: &str,
         query: &CatalogListQuery,
     ) -> Result<CatalogListResult, CatalogProductError> {
@@ -67,16 +68,22 @@ impl CatalogRepository for SqlCatalogStore {
             format!("%{search}%")
         };
 
+        // Tenant isolation is mandatory on every read: rows are visible
+        // only inside the caller's tenant, to the caller's organization
+        // or to the tenant-shared sentinel organization `0`.
         let total_items = sqlx::query_scalar::<_, i64>(
             r#"
             SELECT COUNT(*)
             FROM mk_catalog_item
-            WHERE domain = $1
-              AND ($2 = '' OR LOWER(category) = LOWER($2))
-              AND ($3 = '' OR LOWER(payload) LIKE $3)
+            WHERE tenant_id = $1 AND domain = $2
+              AND (organization_id = $3 OR organization_id = '0')
+              AND ($4 = '' OR LOWER(category) = LOWER($4))
+              AND ($5 = '' OR LOWER(payload) LIKE $5)
             "#,
         )
+        .bind(&context.tenant_id)
         .bind(domain)
+        .bind(&context.organization_id)
         .bind(category)
         .bind(&search_pattern)
         .fetch_one(&self.pool)
@@ -88,14 +95,17 @@ impl CatalogRepository for SqlCatalogStore {
             SELECT item_id, domain, category, payload, drive_object_ref,
                    CAST(version AS BIGINT) AS version
             FROM mk_catalog_item
-            WHERE domain = $1
-              AND ($2 = '' OR LOWER(category) = LOWER($2))
-              AND ($3 = '' OR LOWER(payload) LIKE $3)
+            WHERE tenant_id = $1 AND domain = $2
+              AND (organization_id = $3 OR organization_id = '0')
+              AND ($4 = '' OR LOWER(category) = LOWER($4))
+              AND ($5 = '' OR LOWER(payload) LIKE $5)
             ORDER BY updated_at DESC
-            LIMIT $4 OFFSET $5
+            LIMIT $6 OFFSET $7
             "#,
         )
+        .bind(&context.tenant_id)
         .bind(domain)
+        .bind(&context.organization_id)
         .bind(category)
         .bind(&search_pattern)
         .bind(query.limit)
@@ -117,6 +127,7 @@ impl CatalogRepository for SqlCatalogStore {
 
     async fn get_item(
         &self,
+        context: &CatalogActorContext,
         domain: &str,
         item_id: &str,
     ) -> Result<Option<CatalogItem>, CatalogProductError> {
@@ -125,11 +136,14 @@ impl CatalogRepository for SqlCatalogStore {
             SELECT item_id, domain, category, payload, drive_object_ref,
                    CAST(version AS BIGINT) AS version
             FROM mk_catalog_item
-            WHERE domain = $1 AND item_id = $2
+            WHERE tenant_id = $1 AND domain = $2 AND item_id = $3
+              AND (organization_id = $4 OR organization_id = '0')
             "#,
         )
+        .bind(&context.tenant_id)
         .bind(domain)
         .bind(item_id)
+        .bind(&context.organization_id)
         .fetch_optional(&self.pool)
         .await
         .map_err(|error| CatalogProductError::Internal(error.to_string()))?;
@@ -188,7 +202,7 @@ impl CatalogRepository for SqlCatalogStore {
         payload: serde_json::Value,
     ) -> Result<CatalogItem, CatalogProductError> {
         let existing = self
-            .get_item(domain, item_id)
+            .get_item(context, domain, item_id)
             .await?
             .ok_or_else(|| CatalogProductError::not_found("Catalog item was not found."))?;
 
@@ -196,21 +210,32 @@ impl CatalogRepository for SqlCatalogStore {
             .map_err(|error| CatalogProductError::Validation(error.to_string()))?;
         let next_version = existing.version + 1;
 
-        sqlx::query(
+        // Writes are narrower than reads: only rows owned by the
+        // caller's organization (exact match; tenant-shared `0` rows are
+        // writable only from a tenant-scope session whose organization
+        // is `0`) may be patched.
+        let updated = sqlx::query(
             r#"
             UPDATE mk_catalog_item
             SET payload = $1, version = $2, updated_by = $3, updated_at = CURRENT_TIMESTAMP
-            WHERE domain = $4 AND item_id = $5
+            WHERE tenant_id = $4 AND organization_id = $5 AND domain = $6 AND item_id = $7
             "#,
         )
         .bind(&payload_text)
         .bind(next_version)
         .bind(&context.operator_id)
+        .bind(&context.tenant_id)
+        .bind(&context.organization_id)
         .bind(domain)
         .bind(item_id)
         .execute(&self.pool)
         .await
         .map_err(|error| CatalogProductError::Internal(error.to_string()))?;
+        if updated.rows_affected() == 0 {
+            return Err(CatalogProductError::not_found(
+                "Catalog item was not found.",
+            ));
+        }
 
         Ok(CatalogItem {
             item_id: existing.item_id,
@@ -222,16 +247,23 @@ impl CatalogRepository for SqlCatalogStore {
         })
     }
 
-    async fn list_categories(&self, domain: &str) -> Result<Vec<String>, CatalogProductError> {
+    async fn list_categories(
+        &self,
+        context: &CatalogActorContext,
+        domain: &str,
+    ) -> Result<Vec<String>, CatalogProductError> {
         let rows = sqlx::query_scalar::<_, String>(
             r#"
             SELECT DISTINCT category
             FROM mk_catalog_item
-            WHERE domain = $1
+            WHERE tenant_id = $1 AND domain = $2
+              AND (organization_id = $3 OR organization_id = '0')
             ORDER BY category ASC
             "#,
         )
+        .bind(&context.tenant_id)
         .bind(domain)
+        .bind(&context.organization_id)
         .fetch_all(&self.pool)
         .await
         .map_err(|error| CatalogProductError::Internal(error.to_string()))?;
@@ -283,6 +315,7 @@ mod tests {
 
         let result = store
             .list_items(
+                &context,
                 "shop",
                 &CatalogListQuery {
                     category: Some("keys".to_string()),
@@ -309,9 +342,60 @@ mod tests {
         assert_eq!(patched.version, 2);
 
         let categories = store
-            .list_categories("shop")
+            .list_categories(&context, "shop")
             .await
             .expect("list catalog categories");
         assert!(categories.iter().any(|category| category == "keys"));
+
+        // Tenant isolation: another tenant cannot see the row at all;
+        // another organization in the same tenant cannot see it either
+        // (created under `organization-test`, not the `0` sentinel), and
+        // cannot patch it.
+        let other_tenant = CatalogActorContext {
+            tenant_id: "tenant-other".to_string(),
+            ..context.clone()
+        };
+        assert!(
+            store
+                .get_item(&other_tenant, "shop", &created.item_id)
+                .await
+                .expect("cross-tenant get")
+                .is_none(),
+            "cross-tenant catalog reads must be invisible"
+        );
+        let other_org = CatalogActorContext {
+            organization_id: "organization-other".to_string(),
+            ..context.clone()
+        };
+        assert!(
+            store
+                .list_items(
+                    &other_org,
+                    "shop",
+                    &CatalogListQuery {
+                        category: None,
+                        q: None,
+                        offset: 0,
+                        limit: 10,
+                    },
+                )
+                .await
+                .expect("cross-org list")
+                .items
+                .is_empty(),
+            "cross-organization catalog reads must be invisible"
+        );
+        assert!(
+            store
+                .patch_item(
+                    &other_org,
+                    "shop",
+                    &created.item_id,
+                    serde_json::json!({"name": "Hijacked"}),
+                )
+                .await
+                .is_err(),
+            "cross-organization catalog writes must fail"
+        );
     }
 }

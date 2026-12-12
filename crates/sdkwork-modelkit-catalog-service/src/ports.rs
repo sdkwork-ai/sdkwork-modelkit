@@ -7,12 +7,14 @@ use crate::error::CatalogProductError;
 pub trait CatalogRepository: Send + Sync {
     async fn list_items(
         &self,
+        context: &CatalogActorContext,
         domain: &str,
         query: &CatalogListQuery,
     ) -> Result<CatalogListResult, CatalogProductError>;
 
     async fn get_item(
         &self,
+        context: &CatalogActorContext,
         domain: &str,
         item_id: &str,
     ) -> Result<Option<CatalogItem>, CatalogProductError>;
@@ -34,5 +36,9 @@ pub trait CatalogRepository: Send + Sync {
         payload: serde_json::Value,
     ) -> Result<CatalogItem, CatalogProductError>;
 
-    async fn list_categories(&self, domain: &str) -> Result<Vec<String>, CatalogProductError>;
+    async fn list_categories(
+        &self,
+        context: &CatalogActorContext,
+        domain: &str,
+    ) -> Result<Vec<String>, CatalogProductError>;
 }

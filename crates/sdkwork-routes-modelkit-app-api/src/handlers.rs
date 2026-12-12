@@ -80,12 +80,13 @@ where
     C: CatalogRepository + Clone + 'static,
 {
     let result: ApiResult<_> = async {
-        let _context = authenticated_actor(&app_ctx, "modelkit.catalog.read")?;
+        let context = authenticated_actor(&app_ctx, "modelkit.catalog.read")?;
         let limit = query.page_size.unwrap_or(20);
         let offset = query.offset.unwrap_or(0);
         let page = state
             .catalog
             .list_items(
+                &context,
                 domain,
                 CatalogListQuery {
                     category: query.category,
@@ -124,10 +125,10 @@ where
     C: CatalogRepository + Clone + 'static,
 {
     let result: ApiResult<_> = async {
-        let _context = authenticated_actor(&app_ctx, "modelkit.catalog.read")?;
+        let context = authenticated_actor(&app_ctx, "modelkit.catalog.read")?;
         let item = state
             .catalog
-            .get_item(domain, item_id)
+            .get_item(&context, domain, item_id)
             .await
             .map_err(map_catalog_error)?;
         Ok(resource_data(CatalogItemResponse {
@@ -219,10 +220,10 @@ where
     C: CatalogRepository + Clone + 'static,
 {
     let result: ApiResult<_> = async {
-        let _context = authenticated_actor(&app_ctx, "modelkit.catalog.read")?;
+        let context = authenticated_actor(&app_ctx, "modelkit.catalog.read")?;
         let categories = state
             .catalog
-            .list_categories(domain)
+            .list_categories(&context, domain)
             .await
             .map_err(map_catalog_error)?;
         Ok(resource_data(

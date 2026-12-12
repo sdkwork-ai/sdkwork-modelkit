@@ -22,6 +22,7 @@ where
 
     pub async fn list_items(
         &self,
+        context: &CatalogActorContext,
         domain: String,
         query: CatalogListQuery,
     ) -> Result<CatalogListResult, CatalogProductError> {
@@ -31,17 +32,18 @@ where
         let mut normalized = query;
         normalized.limit = limit;
         normalized.offset = offset;
-        self.repository.list_items(&domain, &normalized).await
+        self.repository.list_items(context, &domain, &normalized).await
     }
 
     pub async fn get_item(
         &self,
+        context: &CatalogActorContext,
         domain: String,
         item_id: String,
     ) -> Result<CatalogItem, CatalogProductError> {
         validate_domain(&domain)?;
         self.repository
-            .get_item(&domain, &item_id)
+            .get_item(context, &domain, &item_id)
             .await?
             .ok_or_else(|| CatalogProductError::not_found("Catalog item was not found."))
     }
@@ -90,10 +92,11 @@ where
 
     pub async fn list_categories(
         &self,
+        context: &CatalogActorContext,
         domain: String,
     ) -> Result<Vec<String>, CatalogProductError> {
         validate_domain(&domain)?;
-        let mut categories = self.repository.list_categories(&domain).await?;
+        let mut categories = self.repository.list_categories(context, &domain).await?;
         for default in CatalogDomain::default_categories(&domain) {
             if !categories.iter().any(|value| value == default) {
                 categories.push((*default).to_string());

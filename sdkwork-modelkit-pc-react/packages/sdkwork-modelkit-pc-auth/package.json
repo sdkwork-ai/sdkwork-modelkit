@@ -16,11 +16,13 @@
     "@sdkwork/auth-runtime-pc-react": "workspace:*",
     "@sdkwork/modelkit-pc-core": "workspace:*",
     "@sdkwork/ui-pc-react": "workspace:*",
-    "@sdkwork/utils": "workspace:*",
-    "react": "catalog:"
+    "@sdkwork/utils": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "catalog:",
     "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

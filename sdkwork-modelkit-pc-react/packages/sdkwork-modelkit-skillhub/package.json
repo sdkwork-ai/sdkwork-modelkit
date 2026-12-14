@@ -7,8 +7,7 @@
     "@sdkwork/modelkit-pc-core": "workspace:*",
     "@sdkwork/modelkit-services": "workspace:*",
     "@sdkwork/modelkit-types": "workspace:*",
-    "lucide-react": "catalog:",
-    "react": "catalog:"
+    "lucide-react": "catalog:"
   },
   "publishConfig": {
     "access": "public",
@@ -20,5 +19,8 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     }
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

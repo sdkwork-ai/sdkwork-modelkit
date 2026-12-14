@@ -12,8 +12,6 @@
     }
   },
   "dependencies": {
-    "react": "^19.0.1",
-    "react-dom": "^19.0.1",
     "lucide-react": "^0.546.0"
   },
   "publishConfig": {
@@ -36,5 +34,9 @@
     "generated/domains/server-openapi/LICENSE",
     "README.md",
     "LICENSE"
-  ]
+  ],
+  "peerDependencies": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  }
 }

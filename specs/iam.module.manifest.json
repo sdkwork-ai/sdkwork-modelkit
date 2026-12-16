@@ -8,22 +8,46 @@
       {
         "code": "modelkit.catalog.read",
         "description": "Permission modelkit.catalog.read",
-        "source": "openapi"
+        "source": "openapi",
+        "group": "modelkit.modelkit_catalog"
       },
       {
         "code": "modelkit.catalog.write",
         "description": "Permission modelkit.catalog.write",
-        "source": "openapi"
+        "source": "openapi",
+        "group": "modelkit.modelkit_catalog"
       },
       {
         "code": "modelkit.preferences.read",
         "description": "Permission modelkit.preferences.read",
-        "source": "openapi"
+        "source": "openapi",
+        "group": "modelkit.modelkit_preferences"
       },
       {
         "code": "modelkit.preferences.write",
         "description": "Permission modelkit.preferences.write",
-        "source": "openapi"
+        "source": "openapi",
+        "group": "modelkit.modelkit_preferences"
+      }
+    ],
+    "groups": [
+      {
+        "code": "modelkit.modelkit_catalog",
+        "name": "Catalog",
+        "description": "Permission bundle owned by modelkit for catalog",
+        "kind": "feature",
+        "status": "active",
+        "since": "1.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "modelkit.modelkit_preferences",
+        "name": "Preferences",
+        "description": "Permission bundle owned by modelkit for preferences",
+        "kind": "feature",
+        "status": "active",
+        "since": "1.0.0",
+        "replacementGroup": null
       }
     ]
   },

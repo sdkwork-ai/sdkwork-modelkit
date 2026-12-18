@@ -69,14 +69,15 @@ impl CatalogRepository for SqlCatalogStore {
         };
 
         // Tenant isolation is mandatory on every read: rows are visible
-        // only inside the caller's tenant, to the caller's organization
-        // or to the tenant-shared sentinel organization `0`.
+        // only inside the caller's verified tenant and the resolved
+        // organization scope. A tenant-level login resolves organization
+        // `0`; an organization login never widens to that sentinel.
         let total_items = sqlx::query_scalar::<_, i64>(
             r#"
             SELECT COUNT(*)
             FROM mk_catalog_item
             WHERE tenant_id = $1 AND domain = $2
-              AND (organization_id = $3 OR organization_id = '0')
+              AND organization_id = $3
               AND ($4 = '' OR LOWER(category) = LOWER($4))
               AND ($5 = '' OR LOWER(payload) LIKE $5)
             "#,
@@ -96,7 +97,7 @@ impl CatalogRepository for SqlCatalogStore {
                    CAST(version AS BIGINT) AS version
             FROM mk_catalog_item
             WHERE tenant_id = $1 AND domain = $2
-              AND (organization_id = $3 OR organization_id = '0')
+              AND organization_id = $3
               AND ($4 = '' OR LOWER(category) = LOWER($4))
               AND ($5 = '' OR LOWER(payload) LIKE $5)
             ORDER BY updated_at DESC
@@ -137,7 +138,7 @@ impl CatalogRepository for SqlCatalogStore {
                    CAST(version AS BIGINT) AS version
             FROM mk_catalog_item
             WHERE tenant_id = $1 AND domain = $2 AND item_id = $3
-              AND (organization_id = $4 OR organization_id = '0')
+              AND organization_id = $4
             "#,
         )
         .bind(&context.tenant_id)
@@ -210,10 +211,9 @@ impl CatalogRepository for SqlCatalogStore {
             .map_err(|error| CatalogProductError::Validation(error.to_string()))?;
         let next_version = existing.version + 1;
 
-        // Writes are narrower than reads: only rows owned by the
-        // caller's organization (exact match; tenant-shared `0` rows are
-        // writable only from a tenant-scope session whose organization
-        // is `0`) may be patched.
+        // Writes bind the resolved organization exactly: a tenant-level
+        // session resolves the sentinel `0`, and an organization session
+        // may only patch rows owned by its own organization.
         let updated = sqlx::query(
             r#"
             UPDATE mk_catalog_item
@@ -257,7 +257,7 @@ impl CatalogRepository for SqlCatalogStore {
             SELECT DISTINCT category
             FROM mk_catalog_item
             WHERE tenant_id = $1 AND domain = $2
-              AND (organization_id = $3 OR organization_id = '0')
+              AND organization_id = $3
             ORDER BY category ASC
             "#,
         )
@@ -396,6 +396,99 @@ mod tests {
                 .await
                 .is_err(),
             "cross-organization catalog writes must fail"
+        );
+    }
+
+    #[tokio::test]
+    async fn organization_logins_do_not_widen_to_the_tenant_global_catalog_lane() {
+        let store = sqlite_store().await;
+        let tenant_id = "tenant-tenant-global";
+        sqlx::query(
+            r#"
+            INSERT INTO mk_catalog_item (
+                item_id, domain, category, payload, tenant_id, organization_id, created_by, updated_by
+            ) VALUES ('tenant-global-item', 'skillhub', 'Automation', '{"name":"Tenant global"}', $1, '0', 'system', 'system')
+            "#,
+        )
+        .bind(tenant_id)
+        .execute(&store.pool)
+        .await
+        .expect("insert tenant-global catalog item");
+
+        let base = CatalogActorContext {
+            tenant_id: tenant_id.to_string(),
+            organization_id: "0".to_string(),
+            subject_type: "user".to_string(),
+            subject_id: "subject-test".to_string(),
+            operator_id: "operator-test".to_string(),
+        };
+        let organization = CatalogActorContext {
+            organization_id: "organization-a".to_string(),
+            ..base.clone()
+        };
+
+        assert!(
+            store
+                .get_item(&base, "skillhub", "tenant-global-item")
+                .await
+                .expect("tenant-level get")
+                .is_some(),
+            "a tenant-level login binds the sentinel organization and sees the tenant-global row"
+        );
+        assert!(
+            store
+                .get_item(&organization, "skillhub", "tenant-global-item")
+                .await
+                .expect("organization get")
+                .is_none(),
+            "an organization login must not widen to the tenant-global organization 0 row"
+        );
+        let listed = store
+            .list_items(
+                &organization,
+                "skillhub",
+                &CatalogListQuery {
+                    category: None,
+                    q: None,
+                    offset: 0,
+                    limit: 10,
+                },
+            )
+            .await
+            .expect("organization list");
+        assert_eq!(listed.total_items, 0);
+        assert!(listed.items.is_empty());
+        assert!(
+            store
+                .list_categories(&organization, "skillhub")
+                .await
+                .expect("organization categories")
+                .is_empty(),
+            "organization categories must not be derived from the tenant-global row"
+        );
+        assert!(
+            store
+                .patch_item(
+                    &organization,
+                    "skillhub",
+                    "tenant-global-item",
+                    serde_json::json!({"name": "Hijacked"}),
+                )
+                .await
+                .is_err(),
+            "an organization login must not patch a tenant-global catalog row"
+        );
+        assert!(
+            store
+                .patch_item(
+                    &base,
+                    "skillhub",
+                    "tenant-global-item",
+                    serde_json::json!({"name": "Tenant edited"}),
+                )
+                .await
+                .is_ok(),
+            "a tenant-level login still patches its own tenant-global row"
         );
     }
 }

@@ -83,3 +83,8 @@ ALTER TABLE mk_catalog_item ALTER COLUMN organization_id SET DEFAULT '0';
 ALTER TABLE mk_catalog_item ALTER COLUMN organization_id SET NOT NULL;
 
 COMMIT;
+
+-- Reference/FK and tenant-scope supporting indexes (DATABASE_SPEC.md section 10.1,
+-- DB180; baseline parity with 0002_modelkit_reference_indexes).
+CREATE INDEX IF NOT EXISTS idx_mk_catalog_item_tenant_scope
+    ON mk_catalog_item (tenant_id);

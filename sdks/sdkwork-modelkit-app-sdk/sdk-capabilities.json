@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:c520684ffa42f499cc81dd8ea2ed19f5b47c1daa6eba4bc1c18722e2d0ed7496",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-modelkit-app-sdk",
+  "sdkName": "sdkwork-modelkit-app-sdk",
+  "title": "SDKWork Modelkit App API SDK",
+  "sdkOwner": "sdkwork-modelkit",
+  "apiAuthority": "sdkwork-modelkit-app-api",
+  "apiPrefix": "/app/v3/api",
+  "surface": "app-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": "SdkworkModelkitAppClient",
+  "packageName": "@sdkwork/modelkit-app-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/modelkit-app-sdk",
+      "transportPackageName": "sdkwork-modelkit-app-sdk-generated-typescript",
+      "workspace": "sdkwork-modelkit-app-sdk-typescript",
+      "generatedOutput": "sdkwork-modelkit-app-sdk-typescript/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "npm install @sdkwork/modelkit-app-sdk",
+      "status": "declared",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "modelkit.catalog.categories",
+      "tag": "modelkit",
+      "operations": [
+        {
+          "operationId": "catalog.categories.list",
+          "callPath": "modelkit.catalog.categories.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/modelkit/catalog/{domain}/categories",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "modelkit.catalog.items",
+      "tag": "modelkit",
+      "operations": [
+        {
+          "operationId": "catalog.items.list",
+          "callPath": "modelkit.catalog.items.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/modelkit/catalog/{domain}/items",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "catalog.items.create",
+          "callPath": "modelkit.catalog.items.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/modelkit/catalog/{domain}/items",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "catalog.items.retrieve",
+          "callPath": "modelkit.catalog.items.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/modelkit/catalog/{domain}/items/{itemId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "catalog.items.update",
+          "callPath": "modelkit.catalog.items.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/modelkit/catalog/{domain}/items/{itemId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "modelkit.preferences",
+      "tag": "modelkit",
+      "operations": [
+        {
+          "operationId": "preferences.retrieve",
+          "callPath": "modelkit.preferences.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/modelkit/preferences/{namespace}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "preferences.update",
+          "callPath": "modelkit.preferences.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/modelkit/preferences/{namespace}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "workspace": "sdkwork-iam-app-sdk",
+      "role": "appbase-app-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-iam-app-api",
+      "apiPrefix": "/app/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/iam-app-sdk"
+      }
+    },
+    {
+      "workspace": "sdkwork-drive-app-sdk",
+      "role": "drive-app-file-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-drive.app",
+      "apiPrefix": "/app/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/drive-app-sdk"
+      }
+    }
+  ],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/modelkit-app-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": []
+  },
+  "regenerate": {
+    "generate": null,
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": []
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}
